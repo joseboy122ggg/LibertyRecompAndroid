@@ -83,6 +83,24 @@ public class LibertyActivity extends SDLActivity {
     /** Launcher "Performance test settings": reflection intervals in frames. */
     static final String EXTRA_WATER_REFLECTION_INTERVAL = "perf_water_reflection_interval";
     static final String EXTRA_OTHER_REFLECTION_INTERVAL = "perf_other_reflection_interval";
+    /** Launcher "Optimization & Controls": graphics, resolution, population and touch overrides. */
+    static final String EXTRA_OUTPUT_HEIGHT_CAP = "opt_output_height_cap";
+    static final String EXTRA_UPSCALER = "opt_upscaler";
+    static final String EXTRA_ANTI_ALIASING = "opt_anti_aliasing";
+    static final String EXTRA_FRAME_LIMIT = "opt_frame_limit";
+    static final String EXTRA_PRESENT_MODE = "opt_present_mode";
+    static final String EXTRA_MOTION_BLUR = "opt_motion_blur";
+    static final String EXTRA_SHADOW_MAP_SIZE = "opt_shadow_map_size";
+    static final String EXTRA_REFLECTION_RESOLUTION = "opt_reflection_resolution";
+    static final String EXTRA_TRAFFIC_DENSITY = "opt_traffic_density";
+    static final String EXTRA_PARKED_CAR_DENSITY = "opt_parked_car_density";
+    static final String EXTRA_PED_DENSITY = "opt_ped_density";
+    static final String EXTRA_SKIP_INTRO = "opt_skip_intro";
+    static final String EXTRA_TOUCH_CONTROLS = "opt_touch_controls";
+    static final String EXTRA_TOUCH_LAYOUT = "opt_touch_layout";
+    static final String EXTRA_TOUCH_SCALE = "opt_touch_scale";
+    static final String EXTRA_TOUCH_OPACITY = "opt_touch_opacity";
+    static final String EXTRA_TOUCH_EDIT_BUTTON = "opt_touch_edit_button";
     private boolean mDebugLog;
     private File mDebugLogFile;
 
@@ -212,8 +230,15 @@ public class LibertyActivity extends SDLActivity {
         }
     }
 
-    // The launcher's performance test settings replace these cvars' lines in
-    // args.txt for this run (the file itself is left as it is).
+    // Replaces any matching "--name=..." line in arguments with the new value.
+    private static void setArgument(List<String> arguments, String name, String value) {
+        String prefix = "--" + name + "=";
+        arguments.removeIf(a -> a.startsWith(prefix));
+        arguments.add(prefix + value);
+    }
+
+    // The launcher's optimization, controls and performance test settings replace
+    // these cvars' lines in args.txt for this run (the file itself is left as it is).
     private void applyPerformanceTestArguments(List<String> arguments) {
         Intent intent = getIntent();
         if (intent == null || !intent.hasExtra(EXTRA_SHADOWS_OFF)) return;
@@ -222,26 +247,102 @@ public class LibertyActivity extends SDLActivity {
         int water = Math.max(0, Math.min(intent.getIntExtra(EXTRA_WATER_REFLECTION_INTERVAL, 1), 3));
         int environment =
                 Math.max(0, Math.min(intent.getIntExtra(EXTRA_OTHER_REFLECTION_INTERVAL, 1), 3));
-        arguments.removeIf(a -> a.startsWith("--gta4_native_shadow_interval")
-                || a.startsWith("--gta4_native_water_reflection_interval")
-                || a.startsWith("--gta4_native_environment_reflection_interval"));
-        arguments.add("--gta4_native_shadow_interval=" + (shadowsOff ? 0 : 1));
-        arguments.removeIf(a -> a.startsWith("--android_gpu_turbo"));
-        arguments.add("--android_gpu_turbo=" + intent.getBooleanExtra(EXTRA_GPU_TURBO, false));
+        setArgument(arguments, "gta4_native_shadow_interval", shadowsOff ? "0" : "1");
+        setArgument(arguments, "android_gpu_turbo",
+                String.valueOf(intent.getBooleanExtra(EXTRA_GPU_TURBO, false)));
         // Only adds: safe mode can also come from args.txt (scripts/regress.sh --safe).
-        if (intent.getBooleanExtra(EXTRA_SAFE_MODE, false)) arguments.add("--gta4_safe_mode=true");
-        arguments.removeIf(a -> a.startsWith("--android_thermal_guard"));
-        arguments.add("--android_thermal_guard="
-                + intent.getBooleanExtra(EXTRA_THERMAL_GUARD, false));
+        if (intent.getBooleanExtra(EXTRA_SAFE_MODE, false)) {
+            setArgument(arguments, "gta4_safe_mode", "true");
+        }
+        setArgument(arguments, "android_thermal_guard",
+                String.valueOf(intent.getBooleanExtra(EXTRA_THERMAL_GUARD, false)));
         if (intent.getBooleanExtra(EXTRA_HALF_DRAW_DISTANCE, false)) {
             // Fixed: the dynamic controller would lower it further.
-            arguments.removeIf(a -> a.startsWith("--gta4_draw_distance_scale")
-                    || a.startsWith("--gta4_dynamic_draw_distance="));
-            arguments.add("--gta4_draw_distance_scale=0.5");
-            arguments.add("--gta4_dynamic_draw_distance=false");
+            setArgument(arguments, "gta4_draw_distance_scale", "0.5");
+            setArgument(arguments, "gta4_dynamic_draw_distance", "false");
         }
-        arguments.add("--gta4_native_water_reflection_interval=" + water);
-        arguments.add("--gta4_native_environment_reflection_interval=" + environment);
+        setArgument(arguments, "gta4_native_water_reflection_interval", String.valueOf(water));
+        setArgument(arguments, "gta4_native_environment_reflection_interval",
+                String.valueOf(environment));
+
+        // Resolution & graphics overrides ("default" / -1 leaves the in-game Display menu in charge).
+        int heightCap = intent.getIntExtra(EXTRA_OUTPUT_HEIGHT_CAP, -1);
+        if (heightCap >= 0) {
+            setArgument(arguments, "gta4_output_height_cap", String.valueOf(heightCap));
+        }
+        String upscaler = intent.getStringExtra(EXTRA_UPSCALER);
+        if (upscaler != null && !upscaler.isEmpty() && !"default".equals(upscaler)) {
+            if ("native".equals(upscaler)) {
+                setArgument(arguments, "gta4_native_upscaler", "native");
+            } else if (upscaler.startsWith("fsr1_")) {
+                setArgument(arguments, "gta4_native_upscaler", "fsr1");
+                setArgument(arguments, "gta4_fsr1_quality", upscaler.substring(5));
+            }
+        }
+        String antiAliasing = intent.getStringExtra(EXTRA_ANTI_ALIASING);
+        if (antiAliasing != null && !antiAliasing.isEmpty() && !"default".equals(antiAliasing)) {
+            setArgument(arguments, "gta4_native_anti_aliasing", antiAliasing);
+        }
+        int frameLimit = intent.getIntExtra(EXTRA_FRAME_LIMIT, -1);
+        if (frameLimit >= 0) {
+            setArgument(arguments, "gta4_frame_limit", String.valueOf(frameLimit));
+        }
+        String presentMode = intent.getStringExtra(EXTRA_PRESENT_MODE);
+        if (presentMode != null && !presentMode.isEmpty() && !"default".equals(presentMode)) {
+            setArgument(arguments, "gta4_present_mode", presentMode);
+        }
+        String motionBlur = intent.getStringExtra(EXTRA_MOTION_BLUR);
+        if ("true".equals(motionBlur) || "false".equals(motionBlur)) {
+            setArgument(arguments, "gta4_motion_blur", motionBlur);
+        }
+        int shadowMapSize = intent.getIntExtra(EXTRA_SHADOW_MAP_SIZE, -1);
+        if (shadowMapSize >= 256) {
+            setArgument(arguments, "gta4_shadow_map_base_size", String.valueOf(shadowMapSize));
+        }
+        String reflRes = intent.getStringExtra(EXTRA_REFLECTION_RESOLUTION);
+        if (reflRes != null && !reflRes.isEmpty() && !"default".equals(reflRes)) {
+            setArgument(arguments, "gta4_reflection_resolution", reflRes);
+        }
+
+        // World / population density (CPU optimization).
+        String traffic = intent.getStringExtra(EXTRA_TRAFFIC_DENSITY);
+        if (traffic != null && !traffic.isEmpty() && !"default".equals(traffic)) {
+            setArgument(arguments, "gta4_traffic_density_scale", traffic);
+        }
+        String parked = intent.getStringExtra(EXTRA_PARKED_CAR_DENSITY);
+        if (parked != null && !parked.isEmpty() && !"default".equals(parked)) {
+            setArgument(arguments, "gta4_parked_car_density_scale", parked);
+        }
+        String peds = intent.getStringExtra(EXTRA_PED_DENSITY);
+        if (peds != null && !peds.isEmpty() && !"default".equals(peds)) {
+            setArgument(arguments, "gta4_ped_density_scale", peds);
+            setArgument(arguments, "gta4_scenario_ped_density_scale", peds);
+        }
+        if (intent.getBooleanExtra(EXTRA_SKIP_INTRO, false)) {
+            setArgument(arguments, "gta4_skip_intro", "true");
+        }
+
+        // On-screen touch controls.
+        String touchControls = intent.getStringExtra(EXTRA_TOUCH_CONTROLS);
+        if (touchControls != null && !touchControls.isEmpty()) {
+            setArgument(arguments, "touch_controls", touchControls);
+        }
+        String touchLayout = intent.getStringExtra(EXTRA_TOUCH_LAYOUT);
+        if (touchLayout != null && !touchLayout.isEmpty()) {
+            setArgument(arguments, "gta4_touch_layout", touchLayout);
+        }
+        if (intent.hasExtra(EXTRA_TOUCH_SCALE)) {
+            float scale = Math.max(0.5f, Math.min(1.8f, intent.getFloatExtra(EXTRA_TOUCH_SCALE, 1.0f)));
+            setArgument(arguments, "gta4_touch_scale", String.format(Locale.US, "%.2f", scale));
+        }
+        if (intent.hasExtra(EXTRA_TOUCH_OPACITY)) {
+            float opacity = Math.max(0.15f, Math.min(1.5f, intent.getFloatExtra(EXTRA_TOUCH_OPACITY, 1.0f)));
+            setArgument(arguments, "gta4_touch_opacity", String.format(Locale.US, "%.2f", opacity));
+        }
+        if (intent.hasExtra(EXTRA_TOUCH_EDIT_BUTTON)) {
+            setArgument(arguments, "gta4_touch_edit_button",
+                    String.valueOf(intent.getBooleanExtra(EXTRA_TOUCH_EDIT_BUTTON, true)));
+        }
     }
 
     private void prepareEnvironment() {
