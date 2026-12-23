@@ -1,0 +1,139 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "CMake build type"
+        required: false
+        default: "RelWithDebInfo"
+        type: choice
+        options:
+          - RelWithDebInfo
+          - Release
+      strip:
+        description: "Strip native libraries (smaller APK ~50 MB)"
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches:
+      - main
+    paths:
+      - "os/android/**"
+      - "glue/rexglue-sdk-main/gta4-recomp/**"
+      - ".github/workflows/build-android.yml"
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    env:
+      NDK_VER: "29.0.14206865"
+      BUILD_TYPE: ${{ inputs.build_type || 'RelWithDebInfo' }}
+      STRIP: ${{ (inputs.strip == false) && '0' || '1' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & NDK r29
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 platform-tools ndk;29.0.14206865"
+
+      - name: Ensure Ninja is available
+        shell: bash
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            choco install ninja -y --no-progress
+          fi
+
+      - name: Export Android paths for build scripts
+        shell: bash
+        run: |
+          SDK_POSIX="$(cygpath -u "$ANDROID_HOME")"
+          JDK_POSIX="$(cygpath -u "$JAVA_HOME")"
+          echo "ANDROID_HOME=$SDK_POSIX" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_POSIX" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$SDK_POSIX/ndk/$NDK_VER" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JDK_POSIX" >> "$GITHUB_ENV"
+          echo "cmake: $(cmake --version | head -1)"
+          echo "ninja: $(ninja --version)"
+          echo "python: $(python --version)"
+          ls -d "$SDK_POSIX/ndk/$NDK_VER"
+
+      - name: Cache host shader tools (DXC & glslang)
+        uses: actions/cache@v4
+        with:
+          path: out/host-tools
+          key: host-tools-windows-dxc1.9-glslang16.6
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('os/android/**/*.gradle*', 'os/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Cache native build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            out/build/android-arm64
+            out/build/android-arm64-release
+            out/build/android-driver-proxy
+            glue/rexglue-sdk-main/out/linux-arm64
+          key: native-${{ runner.os }}-${{ env.BUILD_TYPE }}-${{ hashFiles('glue/rexglue-sdk-main/gta4-recomp/src/input/gamepad_touch_overlay.cpp') }}-${{ github.sha }}
+          restore-keys: |
+            native-${{ runner.os }}-${{ env.BUILD_TYPE }}-
+
+      - name: Fetch pinned dependencies and apply patches
+        shell: bash
+        run: python tools/setup_repo.py
+
+      - name: Build Vulkan driver proxy and libadrenotools hooks
+        shell: bash
+        run: bash os/android/scripts/build_driver_proxy.sh
+
+      - name: Build native game libraries and stage assets
+        shell: bash
+        run: |
+          JOBS=$(nproc)
+          [ "$JOBS" -gt 1 ] && JOBS=$((JOBS - 1))
+          STRIP="$STRIP" BUILD_TYPE="$BUILD_TYPE" bash os/android/scripts/build_native.sh "$JOBS"
+
+      - name: Package debug APK
+        shell: bash
+        run: |
+          rm -f os/android/app/build/outputs/apk/debug/app-debug.apk
+          bash os/android/scripts/build_apk.sh debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibertyRecompAndroid-debug-apk
+          path: os/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
