@@ -108,7 +108,11 @@ jobs:
           key: native-${{ runner.os }}-${{ env.BUILD_TYPE }}-${{ hashFiles('glue/rexglue-sdk-main/gta4-recomp/src/input/gamepad_touch_overlay.cpp') }}-${{ github.sha }}
           restore-keys: |
             native-${{ runner.os }}-${{ env.BUILD_TYPE }}-
-
+       - name: Install unzip (Windows)
+         if: runner.os == 'Windows'
+         shell: pwsh
+         run: choco install unzip --no-progress -y
+      
       - name: Fetch pinned dependencies and apply patches
         shell: bash
         run: python tools/setup_repo.py
