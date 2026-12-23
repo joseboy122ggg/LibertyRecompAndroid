@@ -262,7 +262,7 @@ public class LauncherActivity extends Activity {
         debugParams.topMargin = dp(10);
         left.addView(debugPlay, debugParams);
 
-        Button perfTest = button("Performance test settings", false);
+        Button perfTest = button("Optimization & Controls", false);
         perfTest.setOnClickListener(v -> showPerformanceTestSettings());
         LinearLayout.LayoutParams perfParams = new LinearLayout.LayoutParams(dp(260), dp(44));
         perfParams.topMargin = dp(10);
@@ -1026,8 +1026,9 @@ public class LauncherActivity extends Activity {
 
     // ------------------------------------------------------------------- play
 
-    // Experimental speed settings, kept by the launcher and passed to the game
-    // as arguments when it starts (LibertyActivity.applyPerformanceTestArguments).
+    // Experimental speed, graphics optimization, and touch-control settings,
+    // kept by the launcher and passed to the game as arguments when it starts
+    // (LibertyActivity.applyPerformanceTestArguments).
     private static final String PERF_PREFERENCES = "performance_test";
     private static final String PERF_SHADOWS_OFF = "sun_shadows_off";
     private static final String PERF_HALF_DRAW_DISTANCE = "half_draw_distance";
@@ -1037,6 +1038,53 @@ public class LauncherActivity extends Activity {
     private static final String PERF_SAFE_MODE = "safe_mode";
     private static final String PERF_WATER_REFLECTIONS = "water_reflection_interval";
     private static final String PERF_OTHER_REFLECTIONS = "other_reflection_interval";
+
+    private static final String OPT_OUTPUT_HEIGHT_CAP = "opt_output_height_cap";
+    private static final String OPT_UPSCALER = "opt_upscaler";
+    private static final String OPT_ANTI_ALIASING = "opt_anti_aliasing";
+    private static final String OPT_FRAME_LIMIT = "opt_frame_limit";
+    private static final String OPT_PRESENT_MODE = "opt_present_mode";
+    private static final String OPT_MOTION_BLUR = "opt_motion_blur";
+    private static final String OPT_SHADOW_MAP_SIZE = "opt_shadow_map_size";
+    private static final String OPT_REFLECTION_RESOLUTION = "opt_reflection_resolution";
+    private static final String OPT_TRAFFIC_DENSITY = "opt_traffic_density";
+    private static final String OPT_PARKED_CAR_DENSITY = "opt_parked_car_density";
+    private static final String OPT_PED_DENSITY = "opt_ped_density";
+    private static final String OPT_SKIP_INTRO = "opt_skip_intro";
+
+    private static final String OPT_TOUCH_CONTROLS = "opt_touch_controls";
+    private static final String OPT_TOUCH_LAYOUT = "opt_touch_layout";
+    private static final String OPT_TOUCH_SCALE = "opt_touch_scale";
+    private static final String OPT_TOUCH_OPACITY = "opt_touch_opacity";
+    private static final String OPT_TOUCH_EDIT_BUTTON = "opt_touch_edit_button";
+
+    private static final int[] HEIGHT_CAP_VALUES = {-1, 360, 480, 540, 720, 0};
+    private static final String[] HEIGHT_CAP_LABELS = {
+            "In-game", "360p", "480p", "540p", "720p", "Native"};
+    private static final String[] UPSCALER_VALUES = {
+            "default", "native", "fsr1_ultra_quality", "fsr1_quality", "fsr1_balanced",
+            "fsr1_performance"};
+    private static final String[] UPSCALER_LABELS = {
+            "In-game", "Native", "FSR1 Ultra", "FSR1 Quality", "FSR1 Balanced", "FSR1 Perf"};
+    private static final String[] AA_VALUES = {"default", "off", "fxaa", "smaa"};
+    private static final String[] AA_LABELS = {"In-game", "Off", "FXAA", "SMAA"};
+    private static final int[] FPS_VALUES = {-1, 30, 40, 60, 0};
+    private static final String[] FPS_LABELS = {"In-game", "30", "40", "60", "Unlocked"};
+    private static final String[] PRESENT_VALUES = {"default", "vsync", "immediate"};
+    private static final String[] PRESENT_LABELS = {"In-game", "VSync On", "Off (Fast)"};
+    private static final String[] MOTION_BLUR_VALUES = {"default", "false", "true"};
+    private static final String[] MOTION_BLUR_LABELS = {"In-game", "Off", "On"};
+    private static final int[] SHADOW_MAP_VALUES = {-1, 256, 512};
+    private static final String[] SHADOW_MAP_LABELS = {"In-game", "256 (Low)", "512 (Sharp)"};
+    private static final String[] REFL_RES_VALUES = {"default", "original", "1080p", "full"};
+    private static final String[] REFL_RES_LABELS = {"In-game", "Original", "1080p", "Full"};
+    private static final String[] DENSITY_VALUES = {"default", "0.0", "0.2", "0.4", "0.7", "1.0"};
+    private static final String[] DENSITY_LABELS = {
+            "Default", "Off", "Low (0.2)", "Med (0.4)", "High (0.7)", "Console (1.0)"};
+    private static final String[] TOUCH_VIS_VALUES = {"auto", "on", "off"};
+    private static final String[] TOUCH_VIS_LABELS = {"Auto", "Always On", "Off"};
+    private static final String[] TOUCH_LAYOUT_VALUES = {"gamepad", "context"};
+    private static final String[] TOUCH_LAYOUT_LABELS = {"Gamepad", "Context"};
 
     private android.content.SharedPreferences perfTestPreferences() {
         return getSharedPreferences(PERF_PREFERENCES, Context.MODE_PRIVATE);
@@ -1052,23 +1100,117 @@ public class LauncherActivity extends Activity {
         card.setPadding(dp(18), dp(14), dp(18), dp(14));
         card.setBackground(rounded(color(R.color.picker_card), dp(10)));
 
-        TextView title = text("Performance test settings", 18, R.color.picker_text);
+        TextView title = text("Optimization & Controls", 18, R.color.picker_text);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         card.addView(title);
-        card.addView(text("WARNING!!! For lower-end devices and endorsed ONLY for testing. SHIT "
-                + "WILL BREAK, and by shit I mean almost all visuals. If you have stable 30fps "
-                + "please don't touch it, or your game will look like a potato, and a very ugly one "
-                + "a that with tons of other visual bugs and crashes. Issues made with any of these "
-                + "settings probably will be skipped on Github. You have been warned, have fun then:",
-                12, R.color.picker_error), matchWrap(dp(4)));
+        card.addView(text("Choose a preset or tune resolution, graphics, population and touch "
+                + "controls. Options set to \"In-game\" keep your in-game Display menu choices.",
+                12, R.color.picker_muted), matchWrap(dp(4)));
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
 
+        // --- Quick Presets ---
+        sectionHeading(panel, "Quick presets");
+        LinearLayout presets = new LinearLayout(this);
+        presets.setOrientation(LinearLayout.HORIZONTAL);
+        Button presetDefault = button("Default", false);
+        Button presetUltraLow = button("Ultra Low", false);
+        Button presetBalanced = button("Balanced", false);
+        Button presetQuality = button("720p", false);
+        Button[] presetButtons = {presetDefault, presetUltraLow, presetBalanced, presetQuality};
+        for (int i = 0; i < presetButtons.length; ++i) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+            if (i > 0) lp.leftMargin = dp(6);
+            presets.addView(presetButtons[i], lp);
+        }
+        panel.addView(presets, matchWrap(dp(6)));
+
+        // --- Resolution & Graphics ---
+        sectionHeading(panel, "Resolution & graphics");
+        RadioGroup heightCap = intChoice(panel, "Output resolution",
+                HEIGHT_CAP_LABELS, HEIGHT_CAP_VALUES, perf.getInt(OPT_OUTPUT_HEIGHT_CAP, -1), 3000);
+        RadioGroup upscaler = stringChoice(panel, "Upscaler (FSR 1 lowers internal resolution)",
+                UPSCALER_LABELS, UPSCALER_VALUES, perf.getString(OPT_UPSCALER, "default"), 3100);
+        RadioGroup antiAliasing = stringChoice(panel, "Anti-aliasing",
+                AA_LABELS, AA_VALUES, perf.getString(OPT_ANTI_ALIASING, "default"), 3200);
+        RadioGroup frameLimit = intChoice(panel, "FPS limit",
+                FPS_LABELS, FPS_VALUES, perf.getInt(OPT_FRAME_LIMIT, -1), 3300);
+        RadioGroup presentMode = stringChoice(panel, "VSync",
+                PRESENT_LABELS, PRESENT_VALUES, perf.getString(OPT_PRESENT_MODE, "default"), 3400);
+        RadioGroup motionBlur = stringChoice(panel, "Motion blur",
+                MOTION_BLUR_LABELS, MOTION_BLUR_VALUES,
+                perf.getString(OPT_MOTION_BLUR, "default"), 3500);
+        RadioGroup shadowMap = intChoice(panel, "Shadow map size",
+                SHADOW_MAP_LABELS, SHADOW_MAP_VALUES, perf.getInt(OPT_SHADOW_MAP_SIZE, -1), 3600);
+        RadioGroup reflRes = stringChoice(panel, "Reflection resolution",
+                REFL_RES_LABELS, REFL_RES_VALUES,
+                perf.getString(OPT_REFLECTION_RESOLUTION, "default"), 3700);
+
+        // --- World & Population (CPU) ---
+        sectionHeading(panel, "World & population (CPU optimization)");
+        RadioGroup traffic = stringChoice(panel, "Traffic density",
+                DENSITY_LABELS, DENSITY_VALUES, perf.getString(OPT_TRAFFIC_DENSITY, "default"), 4000);
+        RadioGroup parked = stringChoice(panel, "Parked cars density",
+                DENSITY_LABELS, DENSITY_VALUES,
+                perf.getString(OPT_PARKED_CAR_DENSITY, "default"), 4100);
+        RadioGroup peds = stringChoice(panel, "Pedestrian density",
+                DENSITY_LABELS, DENSITY_VALUES, perf.getString(OPT_PED_DENSITY, "default"), 4200);
+        android.widget.CheckBox skipIntro = styledCheck("Skip intro logos",
+                "Skips legal/logo screens at startup.",
+                perf.getBoolean(OPT_SKIP_INTRO, false));
+        panel.addView(skipIntro, matchWrap(dp(6)));
+
+        // --- On-screen Touch Controls ---
+        sectionHeading(panel, "On-screen touch controls");
+        RadioGroup touchVis = stringChoice(panel, "Visibility",
+                TOUCH_VIS_LABELS, TOUCH_VIS_VALUES,
+                perf.getString(OPT_TOUCH_CONTROLS, "auto"), 5000);
+        RadioGroup touchLayout = stringChoice(panel, "Layout",
+                TOUCH_LAYOUT_LABELS, TOUCH_LAYOUT_VALUES,
+                perf.getString(OPT_TOUCH_LAYOUT, "gamepad"), 5100);
+
+        int initialScalePct = Math.round(perf.getFloat(OPT_TOUCH_SCALE, 1.0f) * 100f);
+        TextView scaleLabel = text("Button size: " + initialScalePct + "%", 14, R.color.picker_text);
+        panel.addView(scaleLabel, matchWrap(dp(10)));
+        android.widget.SeekBar scaleBar = slider(50, 180, initialScalePct, pct ->
+                scaleLabel.setText("Button size: " + pct + "%"));
+        panel.addView(scaleBar, matchWrap(dp(2)));
+
+        int initialOpacityPct = Math.round(perf.getFloat(OPT_TOUCH_OPACITY, 1.0f) * 100f);
+        TextView opacityLabel = text("Button opacity: " + initialOpacityPct + "%", 14,
+                R.color.picker_text);
+        panel.addView(opacityLabel, matchWrap(dp(8)));
+        android.widget.SeekBar opacityBar = slider(20, 150, initialOpacityPct, pct ->
+                opacityLabel.setText("Button opacity: " + pct + "%"));
+        panel.addView(opacityBar, matchWrap(dp(2)));
+
+        android.widget.CheckBox touchEditBtn = styledCheck("Show in-game EDIT button",
+                "Tap EDIT at the top of the screen while playing to drag, resize and save buttons.",
+                perf.getBoolean(OPT_TOUCH_EDIT_BUTTON, true));
+        panel.addView(touchEditBtn, matchWrap(dp(4)));
+
+        Button resetTouch = button("Reset saved button positions", false);
+        resetTouch.setOnClickListener(v -> {
+            File layoutFile = new File(mDataRoot, "touch_layout.txt");
+            if (!layoutFile.exists() || layoutFile.delete()) {
+                toast("Saved touch layout reset to defaults.");
+            } else {
+                toast("Could not delete touch_layout.txt.");
+            }
+        });
+        panel.addView(resetTouch, matchWrap(dp(6)));
+
+        // --- Experimental Performance Test Settings ---
+        sectionHeading(panel, "Experimental performance settings");
+        panel.addView(text("WARNING: For lower-end devices and testing only. Disabling shadows "
+                + "or reflections and lowering draw distance below 1.0 can cause visual glitches.",
+                12, R.color.picker_error), matchWrap(dp(4)));
+
         android.widget.CheckBox drawDistance = styledCheck("Draw distance 0.5",
                 "Fixed half draw distance; the dynamic draw distance is turned off.",
                 perf.getBoolean(PERF_HALF_DRAW_DISTANCE, false));
-        panel.addView(drawDistance, matchWrap(dp(10)));
+        panel.addView(drawDistance, matchWrap(dp(8)));
         android.widget.CheckBox shadows = styledCheck("Sun shadows off",
                 "Nothing casts a sun shadow; the shadow map is not drawn.",
                 perf.getBoolean(PERF_SHADOWS_OFF, false));
@@ -1100,6 +1242,84 @@ public class LauncherActivity extends Activity {
         panel.addView(text("Off: the surface shows a plain colour instead of a reflection.",
                 12, R.color.picker_muted), matchWrap(dp(4)));
 
+        // Wire preset buttons to update the UI controls (user clicks Save to persist).
+        presetDefault.setOnClickListener(v -> {
+            selectInt(heightCap, HEIGHT_CAP_VALUES, -1, 3000);
+            selectString(upscaler, UPSCALER_VALUES, "default", 3100);
+            selectString(antiAliasing, AA_VALUES, "default", 3200);
+            selectInt(frameLimit, FPS_VALUES, -1, 3300);
+            selectString(presentMode, PRESENT_VALUES, "default", 3400);
+            selectString(motionBlur, MOTION_BLUR_VALUES, "default", 3500);
+            selectInt(shadowMap, SHADOW_MAP_VALUES, -1, 3600);
+            selectString(reflRes, REFL_RES_VALUES, "default", 3700);
+            selectString(traffic, DENSITY_VALUES, "default", 4000);
+            selectString(parked, DENSITY_VALUES, "default", 4100);
+            selectString(peds, DENSITY_VALUES, "default", 4200);
+            drawDistance.setChecked(false);
+            shadows.setChecked(false);
+            thermalGuard.setChecked(false);
+            water.check(1000 + 10 + 1);
+            other.check(2000 + 10 + 1);
+            toast("Default preset selected — press Save to apply.");
+        });
+        presetUltraLow.setOnClickListener(v -> {
+            selectInt(heightCap, HEIGHT_CAP_VALUES, 360, 3000);
+            selectString(upscaler, UPSCALER_VALUES, "fsr1_performance", 3100);
+            selectString(antiAliasing, AA_VALUES, "off", 3200);
+            selectInt(frameLimit, FPS_VALUES, 30, 3300);
+            selectString(presentMode, PRESENT_VALUES, "vsync", 3400);
+            selectString(motionBlur, MOTION_BLUR_VALUES, "false", 3500);
+            selectInt(shadowMap, SHADOW_MAP_VALUES, 256, 3600);
+            selectString(reflRes, REFL_RES_VALUES, "original", 3700);
+            selectString(traffic, DENSITY_VALUES, "0.2", 4000);
+            selectString(parked, DENSITY_VALUES, "0.2", 4100);
+            selectString(peds, DENSITY_VALUES, "0.2", 4200);
+            drawDistance.setChecked(true);
+            shadows.setChecked(true);
+            thermalGuard.setChecked(true);
+            water.check(1000 + 10 + 0);
+            other.check(2000 + 10 + 0);
+            toast("Ultra Low preset selected — press Save to apply.");
+        });
+        presetBalanced.setOnClickListener(v -> {
+            selectInt(heightCap, HEIGHT_CAP_VALUES, 540, 3000);
+            selectString(upscaler, UPSCALER_VALUES, "fsr1_quality", 3100);
+            selectString(antiAliasing, AA_VALUES, "off", 3200);
+            selectInt(frameLimit, FPS_VALUES, 30, 3300);
+            selectString(presentMode, PRESENT_VALUES, "vsync", 3400);
+            selectString(motionBlur, MOTION_BLUR_VALUES, "false", 3500);
+            selectInt(shadowMap, SHADOW_MAP_VALUES, 256, 3600);
+            selectString(reflRes, REFL_RES_VALUES, "original", 3700);
+            selectString(traffic, DENSITY_VALUES, "0.4", 4000);
+            selectString(parked, DENSITY_VALUES, "0.4", 4100);
+            selectString(peds, DENSITY_VALUES, "0.4", 4200);
+            drawDistance.setChecked(false);
+            shadows.setChecked(false);
+            thermalGuard.setChecked(true);
+            water.check(1000 + 10 + 2);
+            other.check(2000 + 10 + 2);
+            toast("Balanced preset selected — press Save to apply.");
+        });
+        presetQuality.setOnClickListener(v -> {
+            selectInt(heightCap, HEIGHT_CAP_VALUES, 720, 3000);
+            selectString(upscaler, UPSCALER_VALUES, "native", 3100);
+            selectString(antiAliasing, AA_VALUES, "fxaa", 3200);
+            selectInt(frameLimit, FPS_VALUES, 30, 3300);
+            selectString(presentMode, PRESENT_VALUES, "vsync", 3400);
+            selectString(motionBlur, MOTION_BLUR_VALUES, "false", 3500);
+            selectInt(shadowMap, SHADOW_MAP_VALUES, 256, 3600);
+            selectString(reflRes, REFL_RES_VALUES, "original", 3700);
+            selectString(traffic, DENSITY_VALUES, "0.4", 4000);
+            selectString(parked, DENSITY_VALUES, "0.4", 4100);
+            selectString(peds, DENSITY_VALUES, "0.4", 4200);
+            drawDistance.setChecked(false);
+            shadows.setChecked(false);
+            thermalGuard.setChecked(false);
+            water.check(1000 + 10 + 1);
+            other.check(2000 + 10 + 1);
+            toast("720p preset selected — press Save to apply.");
+        });
+
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel);
         card.addView(scroll, new LinearLayout.LayoutParams(
@@ -1119,7 +1339,29 @@ public class LauncherActivity extends Activity {
 
         cancel.setOnClickListener(v -> dialog.dismiss());
         save.setOnClickListener(v -> {
+            float newScale = (50 + scaleBar.getProgress()) / 100f;
+            float newOpacity = (20 + opacityBar.getProgress()) / 100f;
+            boolean scaleOrOpacityChanged =
+                    Math.abs(newScale - perf.getFloat(OPT_TOUCH_SCALE, 1.0f)) > 0.005f
+                    || Math.abs(newOpacity - perf.getFloat(OPT_TOUCH_OPACITY, 1.0f)) > 0.005f;
             perf.edit()
+                    .putInt(OPT_OUTPUT_HEIGHT_CAP, checkedInt(heightCap, HEIGHT_CAP_VALUES, 3000, -1))
+                    .putString(OPT_UPSCALER, checkedString(upscaler, UPSCALER_VALUES, 3100, "default"))
+                    .putString(OPT_ANTI_ALIASING, checkedString(antiAliasing, AA_VALUES, 3200, "default"))
+                    .putInt(OPT_FRAME_LIMIT, checkedInt(frameLimit, FPS_VALUES, 3300, -1))
+                    .putString(OPT_PRESENT_MODE, checkedString(presentMode, PRESENT_VALUES, 3400, "default"))
+                    .putString(OPT_MOTION_BLUR, checkedString(motionBlur, MOTION_BLUR_VALUES, 3500, "default"))
+                    .putInt(OPT_SHADOW_MAP_SIZE, checkedInt(shadowMap, SHADOW_MAP_VALUES, 3600, -1))
+                    .putString(OPT_REFLECTION_RESOLUTION, checkedString(reflRes, REFL_RES_VALUES, 3700, "default"))
+                    .putString(OPT_TRAFFIC_DENSITY, checkedString(traffic, DENSITY_VALUES, 4000, "default"))
+                    .putString(OPT_PARKED_CAR_DENSITY, checkedString(parked, DENSITY_VALUES, 4100, "default"))
+                    .putString(OPT_PED_DENSITY, checkedString(peds, DENSITY_VALUES, 4200, "default"))
+                    .putBoolean(OPT_SKIP_INTRO, skipIntro.isChecked())
+                    .putString(OPT_TOUCH_CONTROLS, checkedString(touchVis, TOUCH_VIS_VALUES, 5000, "auto"))
+                    .putString(OPT_TOUCH_LAYOUT, checkedString(touchLayout, TOUCH_LAYOUT_VALUES, 5100, "gamepad"))
+                    .putFloat(OPT_TOUCH_SCALE, newScale)
+                    .putFloat(OPT_TOUCH_OPACITY, newOpacity)
+                    .putBoolean(OPT_TOUCH_EDIT_BUTTON, touchEditBtn.isChecked())
                     .putBoolean(PERF_HALF_DRAW_DISTANCE, drawDistance.isChecked())
                     .putBoolean(PERF_SHADOWS_OFF, shadows.isChecked())
                     .putBoolean(PERF_GPU_TURBO, turbo.isChecked())
@@ -1129,6 +1371,9 @@ public class LauncherActivity extends Activity {
                     .putInt(PERF_WATER_REFLECTIONS, checkedInterval(water, 1000))
                     .putInt(PERF_OTHER_REFLECTIONS, checkedInterval(other, 2000))
                     .apply();
+            if (scaleOrOpacityChanged) {
+                stripTouchGlobalOverrides(new File(mDataRoot, "touch_layout.txt"));
+            }
             dialog.dismiss();
         });
 
@@ -1137,11 +1382,149 @@ public class LauncherActivity extends Activity {
         if (window != null) {
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-            window.setLayout(Math.min(dp(560), (int) (metrics.widthPixels * 0.9f)),
-                    (int) (metrics.heightPixels * 0.9f));
+            window.setLayout(Math.min(dp(640), (int) (metrics.widthPixels * 0.92f)),
+                    (int) (metrics.heightPixels * 0.92f));
         }
         dialog.show();
         save.requestFocus();
+    }
+
+    /** Removes global_scale/global_opacity lines while keeping custom button positions. */
+    private static void stripTouchGlobalOverrides(File file) {
+        if (!file.isFile()) return;
+        StringBuilder kept = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("global_scale ") || line.startsWith("global_opacity ")) continue;
+                kept.append(line).append('\n');
+            }
+        } catch (IOException e) {
+            return;
+        }
+        try (OutputStream out = new FileOutputStream(file, false)) {
+            out.write(kept.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void sectionHeading(LinearLayout panel, String textValue) {
+        TextView heading = text(textValue, 16, R.color.picker_text);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(heading, matchWrap(dp(16)));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF30363D);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        lp.topMargin = dp(4);
+        panel.addView(divider, lp);
+    }
+
+    private interface IntConsumer {
+        void accept(int value);
+    }
+
+    private android.widget.SeekBar slider(int min, int max, int current, IntConsumer onChange) {
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(Math.max(0, Math.min(max - min, current - min)));
+        bar.setFocusable(true);
+        bar.setBackground(focusBackground(Color.TRANSPARENT));
+        bar.setPadding(dp(8), dp(8), dp(8), dp(8));
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                onChange.accept(min + progress);
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+        });
+        return bar;
+    }
+
+    private RadioGroup stringChoice(LinearLayout panel, String title, String[] labels,
+            String[] values, String current, int idBase) {
+        TextView heading = text(title, 14, R.color.picker_text);
+        panel.addView(heading, matchWrap(dp(10)));
+        RadioGroup group = new RadioGroup(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < labels.length; ++i) {
+            RadioButton choice = styledChoice(idBase + i, labels[i]);
+            group.addView(choice);
+        }
+        selectString(group, values, current, idBase);
+        android.widget.HorizontalScrollView row = new android.widget.HorizontalScrollView(this);
+        row.setHorizontalScrollBarEnabled(false);
+        row.addView(group);
+        panel.addView(row, matchWrap(dp(2)));
+        return group;
+    }
+
+    private RadioGroup intChoice(LinearLayout panel, String title, String[] labels,
+            int[] values, int current, int idBase) {
+        TextView heading = text(title, 14, R.color.picker_text);
+        panel.addView(heading, matchWrap(dp(10)));
+        RadioGroup group = new RadioGroup(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < labels.length; ++i) {
+            RadioButton choice = styledChoice(idBase + i, labels[i]);
+            group.addView(choice);
+        }
+        selectInt(group, values, current, idBase);
+        android.widget.HorizontalScrollView row = new android.widget.HorizontalScrollView(this);
+        row.setHorizontalScrollBarEnabled(false);
+        row.addView(group);
+        panel.addView(row, matchWrap(dp(2)));
+        return group;
+    }
+
+    private RadioButton styledChoice(int id, String label) {
+        RadioButton choice = new RadioButton(this);
+        choice.setId(id);
+        choice.setText(label);
+        choice.setTextColor(color(R.color.picker_text));
+        choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        choice.setPadding(dp(4), dp(6), dp(12), dp(6));
+        choice.setBackground(focusBackground(Color.TRANSPARENT));
+        choice.setFocusable(true);
+        return choice;
+    }
+
+    private static void selectString(RadioGroup group, String[] values, String current, int idBase) {
+        int index = 0;
+        for (int i = 0; i < values.length; ++i) {
+            if (values[i].equals(current)) {
+                index = i;
+                break;
+            }
+        }
+        group.check(idBase + index);
+    }
+
+    private static void selectInt(RadioGroup group, int[] values, int current, int idBase) {
+        int index = 0;
+        for (int i = 0; i < values.length; ++i) {
+            if (values[i] == current) {
+                index = i;
+                break;
+            }
+        }
+        group.check(idBase + index);
+    }
+
+    private static String checkedString(RadioGroup group, String[] values, int idBase, String fallback) {
+        int index = group.getCheckedRadioButtonId() - idBase;
+        return index >= 0 && index < values.length ? values[index] : fallback;
+    }
+
+    private static int checkedInt(RadioGroup group, int[] values, int idBase, int fallback) {
+        int index = group.getCheckedRadioButtonId() - idBase;
+        return index >= 0 && index < values.length ? values[index] : fallback;
     }
 
     /** A check box in the launcher's style: label, muted note, gamepad focus outline. */
@@ -1228,6 +1611,40 @@ public class LauncherActivity extends Activity {
                         perf.getInt(PERF_WATER_REFLECTIONS, 1));
                 intent.putExtra(LibertyActivity.EXTRA_OTHER_REFLECTION_INTERVAL,
                         perf.getInt(PERF_OTHER_REFLECTIONS, 1));
+                intent.putExtra(LibertyActivity.EXTRA_OUTPUT_HEIGHT_CAP,
+                        perf.getInt(OPT_OUTPUT_HEIGHT_CAP, -1));
+                intent.putExtra(LibertyActivity.EXTRA_UPSCALER,
+                        perf.getString(OPT_UPSCALER, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_ANTI_ALIASING,
+                        perf.getString(OPT_ANTI_ALIASING, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_FRAME_LIMIT,
+                        perf.getInt(OPT_FRAME_LIMIT, -1));
+                intent.putExtra(LibertyActivity.EXTRA_PRESENT_MODE,
+                        perf.getString(OPT_PRESENT_MODE, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_MOTION_BLUR,
+                        perf.getString(OPT_MOTION_BLUR, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_SHADOW_MAP_SIZE,
+                        perf.getInt(OPT_SHADOW_MAP_SIZE, -1));
+                intent.putExtra(LibertyActivity.EXTRA_REFLECTION_RESOLUTION,
+                        perf.getString(OPT_REFLECTION_RESOLUTION, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_TRAFFIC_DENSITY,
+                        perf.getString(OPT_TRAFFIC_DENSITY, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_PARKED_CAR_DENSITY,
+                        perf.getString(OPT_PARKED_CAR_DENSITY, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_PED_DENSITY,
+                        perf.getString(OPT_PED_DENSITY, "default"));
+                intent.putExtra(LibertyActivity.EXTRA_SKIP_INTRO,
+                        perf.getBoolean(OPT_SKIP_INTRO, false));
+                intent.putExtra(LibertyActivity.EXTRA_TOUCH_CONTROLS,
+                        perf.getString(OPT_TOUCH_CONTROLS, "auto"));
+                intent.putExtra(LibertyActivity.EXTRA_TOUCH_LAYOUT,
+                        perf.getString(OPT_TOUCH_LAYOUT, "gamepad"));
+                intent.putExtra(LibertyActivity.EXTRA_TOUCH_SCALE,
+                        perf.getFloat(OPT_TOUCH_SCALE, 1.0f));
+                intent.putExtra(LibertyActivity.EXTRA_TOUCH_OPACITY,
+                        perf.getFloat(OPT_TOUCH_OPACITY, 1.0f));
+                intent.putExtra(LibertyActivity.EXTRA_TOUCH_EDIT_BUTTON,
+                        perf.getBoolean(OPT_TOUCH_EDIT_BUTTON, true));
                 startActivity(intent);
             });
         }, "LaunchGame").start();
