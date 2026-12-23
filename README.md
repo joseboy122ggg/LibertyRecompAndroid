@@ -198,12 +198,38 @@ The full walkthrough, including the `install/` folder and older versions, is in
 | [Building from source](docs/android/BUILDING.md) | Building the APK yourself |
 | [Upstream README](README_UPSTREAM.md) | The original Liberty Recompiled README (desktop builds, mods, online) |
 
+## Fork Additions (Optimization & Touch Controls)
+
+This fork builds on [vaduur/LibertyRecompAndroid](https://github.com/vaduur/LibertyRecompAndroid)
+and adds:
+
+- **Launcher Optimization & Controls menu** (`Optimization & Controls` button in the launcher):
+  - Quick presets: *Default*, *Ultra Low*, *Balanced*, and *720p*.
+  - Resolution & graphics controls: output resolution cap (`360p` / `480p` / `540p` / `720p` /
+    Native), AMD FSR 1 upscaler (`Ultra Quality` / `Quality` / `Balanced` / `Performance`),
+    anti-aliasing (`Off` / `FXAA` / `SMAA`), FPS limit (`30` / `40` / `60` / Unlocked), VSync,
+    motion blur, shadow map size, and reflection resolution.
+  - World & population controls (CPU): traffic, parked cars, and pedestrian density, plus skip
+    intro logos.
+  - On-screen touch control options: visibility (`auto` / `on` / `off`), layout (`gamepad` /
+    `context`), button size slider, opacity slider, in-game `EDIT` button toggle, and a reset button
+    for saved positions.
+  - All original experimental performance test options remain available.
+- **Customizable in-game touch overlay** (`gamepad_touch_overlay.cpp`):
+  - New cvars: `--gta4_touch_scale`, `--gta4_touch_opacity`, and `--gta4_touch_edit_button`.
+  - Tap **EDIT** at the top of the screen while playing to drag any control (including sticks),
+    adjust per-button or global size (`SIZE -` / `SIZE +`), change opacity (`OPAC -` / `OPAC +`),
+    reset to defaults (`RESET`), and save (`DONE`) to `touch_layout.txt`.
+- **GitHub Actions CI**: `.github/workflows/build-android.yml` builds the Android APK on Windows
+  runners with caching and uploads it as a workflow artifact.
+
 ## Credits
 
+- [LibertyRecompAndroid](https://github.com/vaduur/LibertyRecompAndroid) by **vaduur**, who built
+  this Android port, Turnip integration, launcher, installer, and performance work.
 - [Liberty Recompiled](https://github.com/OZORDI/LibertyRecomp) by OZORDI and contributors, and the
   [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) it is built on. Almost all of the hard work
-  of recompiling GTA IV is theirs. This fork adds the Android platform layer and the Android
-  performance work.
+  of recompiling GTA IV is theirs.
 - [Mesa Turnip](https://docs.mesa3d.org/drivers/freedreno.html), the open-source Adreno Vulkan driver.
   The bundled build is StevenMXZ's Turnip 26.3.0-R6.
 - [libadrenotools](https://github.com/bylaws/libadrenotools) by bylaws, which loads a custom driver
